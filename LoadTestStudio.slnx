@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="LoadTestStudio.Cli/LoadTestStudio.Cli.csproj" />
+  <Project Path="LoadTestStudio.Core.Tests/LoadTestStudio.Core.Tests.csproj" Id="b868e881-357e-4792-b36d-111f9bec14d7" />
+  <Project Path="LoadTestStudio.Core/LoadTestStudio.Core.csproj" />
+  <Project Path="LoadTestStudio.Engine.Tests/LoadTestStudio.Engine.Tests.csproj" Id="106f0cfc-54f4-40fe-a3b3-7436346c889d" />
+  <Project Path="LoadTestStudio.Engine/LoadTestStudio.Engine.csproj" />
+  <Project Path="LoadTestStudio.Http/LoadTestStudio.Http.csproj" />
+</Solution>
