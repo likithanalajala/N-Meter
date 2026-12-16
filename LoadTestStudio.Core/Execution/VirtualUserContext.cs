@@ -4,6 +4,7 @@ namespace LoadTestStudio.Core.Execution;
 public sealed class VirtualUserContext
 {
     private readonly Dictionary<string, string> _variables;
+    private int _executionStarted;
 
     public int VirtualUserId { get; }
 
@@ -39,6 +40,12 @@ public sealed class VirtualUserContext
                 SetVariable(variable.Key, variable.Value);
             }
         }
+    }
+
+    public bool TryBeginExecution()
+    {
+        return Interlocked.CompareExchange(
+            ref _executionStarted, 1, 0) == 0;
     }
 
     public void AdvanceIteration()

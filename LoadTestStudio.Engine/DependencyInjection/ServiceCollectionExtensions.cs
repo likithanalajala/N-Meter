@@ -1,6 +1,8 @@
 ﻿
 using LoadTestStudio.Core.Components;
 using LoadTestStudio.Engine.Components;
+using LoadTestStudio.Engine.Execution;
+using LoadTestStudio.Engine.Results;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LoadTestStudio.Engine.DependencyInjection;
@@ -14,10 +16,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         if (services.Any(descriptor =>
-                descriptor.ServiceType ==
-                    typeof(IComponentRegistry) ||
-                descriptor.ServiceType ==
-                    typeof(IComponentResolver)))
+            descriptor.ServiceType == typeof(IComponentRegistry) ||
+            descriptor.ServiceType == typeof(IComponentResolver)))
         {
             throw new InvalidOperationException(
                 "LoadTestEngine services are already registered.");
@@ -34,6 +34,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<
             IComponentResolver,
             ComponentResolver>();
+
+        services.AddSingleton<VirtualUserRunner>();
+
+        services.AddSingleton<ResultPublicationGate>();
+
+        services.AddScoped<SampleResultPublisher>();
+
+        services.AddScoped<VirtualUserExecutor>();
+
+        services.AddSingleton<VirtualUserExecutionService>();
+
+        services.AddSingleton<ConcurrentVirtualUserRunner>();
 
         return services;
     }

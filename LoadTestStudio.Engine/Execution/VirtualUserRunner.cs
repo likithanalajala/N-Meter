@@ -18,13 +18,6 @@ public sealed class VirtualUserRunner
         ArgumentNullException.ThrowIfNull(samplers);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(loopCount);
 
-        if (samplers.Count == 0)
-        {
-            throw new ArgumentException(
-                "At least one sampler is required.",
-                nameof(samplers));
-        }
-
         if (context.Iteration != 0)
         {
             throw new ArgumentException(
@@ -34,14 +27,18 @@ public sealed class VirtualUserRunner
 
         var samplerSnapshot = samplers.ToArray();
 
-        foreach (var sampler in samplerSnapshot)
+        if (samplerSnapshot.Length == 0)
         {
-            if (sampler is null)
-            {
-                throw new ArgumentException(
-                    "The sampler collection cannot contain null elements.",
-                    nameof(samplers));
-            }
+            throw new ArgumentException(
+                "At least one sampler is required.",
+                nameof(samplers));
+        }
+
+        if (samplerSnapshot.Any(sampler => sampler is null))
+        {
+            throw new ArgumentException(
+                "The sampler collection cannot contain null elements.",
+                nameof(samplers));
         }
 
         return ExecuteCoreAsync(
@@ -58,13 +55,18 @@ public sealed class VirtualUserRunner
         [EnumeratorCancellation]
         CancellationToken cancellationToken)
     {
-        if (context.Iteration != 0)
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!context.TryBeginExecution() ||
+            context.Iteration != 0)
         {
             throw new InvalidOperationException(
                 "The virtual user context has already been used.");
         }
 
-        for (var iteration = 0; iteration < loopCount; iteration++)
+        for (var iteration = 0;
+             iteration < loopCount;
+             iteration++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
