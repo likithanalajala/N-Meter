@@ -37,5 +37,7 @@ public sealed class VirtualUserExecutor
                 result,
                 cancellationToken).ConfigureAwait(false);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 }

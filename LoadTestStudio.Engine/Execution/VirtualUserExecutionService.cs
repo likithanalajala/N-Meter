@@ -1,4 +1,5 @@
 ﻿
+using System.Runtime.ExceptionServices;
 using LoadTestStudio.Core.Components;
 using LoadTestStudio.Core.Execution;
 using LoadTestStudio.Core.Interfaces;
@@ -26,30 +27,31 @@ public sealed class VirtualUserExecutionService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        await using var scope =
-            _scopeFactory.CreateAsyncScope();
+        var scope = _scopeFactory.CreateAsyncScope();
 
-        var resolver = scope.ServiceProvider
-            .GetRequiredService<IComponentResolver>();
+        var samplers = new List<ISampler>();
 
-        var executor = scope.ServiceProvider
-            .GetRequiredService<VirtualUserExecutor>();
-
-        var context = new VirtualUserContext(
-            request.VirtualUserId,
-            request.ThreadGroupId,
-            request.GlobalVariables);
-
-        var samplers = new List<ISampler>(
-            request.SamplerElements.Count);
+        var failures = new List<Exception>();
 
         try
         {
+            var resolver = scope.ServiceProvider
+                .GetRequiredService<IComponentResolver>();
+
+            var executor = scope.ServiceProvider
+                .GetRequiredService<VirtualUserExecutor>();
+
+            var context = new VirtualUserContext(
+                request.VirtualUserId,
+                request.ThreadGroupId,
+                request.GlobalVariables);
+
             foreach (var element in request.SamplerElements)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var sampler = resolver.Resolve<ISampler>(element);
+                var sampler =
+                    resolver.Resolve<ISampler>(element);
 
                 if (samplers.Any(existing =>
                     ReferenceEquals(existing, sampler)))
@@ -66,19 +68,51 @@ public sealed class VirtualUserExecutionService
                 samplers,
                 request.LoopCount,
                 cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
         }
         finally
         {
             await DisposeSamplersAsync(
-                samplers).ConfigureAwait(false);
+                samplers,
+                failures).ConfigureAwait(false);
+
+            try
+            {
+                await scope.DisposeAsync()
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
         }
+
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo
+                .Capture(failures[0])
+                .Throw();
+        }
+
+        if (failures.Count > 1)
+        {
+            throw new AggregateException(
+                "Virtual user execution or cleanup failed.",
+                failures);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private static async Task DisposeSamplersAsync(
-        IReadOnlyList<ISampler> samplers)
+        IReadOnlyList<ISampler> samplers,
+        List<Exception> failures)
     {
-        List<Exception>? failures = null;
-
         for (var index = samplers.Count - 1;
              index >= 0;
              index--)
@@ -88,27 +122,23 @@ public sealed class VirtualUserExecutionService
                 switch (samplers[index])
                 {
                     case IAsyncDisposable asyncDisposable:
+
                         await asyncDisposable.DisposeAsync()
                             .ConfigureAwait(false);
+
                         break;
 
                     case IDisposable disposable:
+
                         disposable.Dispose();
+
                         break;
                 }
             }
             catch (Exception exception)
             {
-                failures ??= new List<Exception>();
                 failures.Add(exception);
             }
-        }
-
-        if (failures is not null)
-        {
-            throw new AggregateException(
-                "One or more samplers failed during disposal.",
-                failures);
         }
     }
 }

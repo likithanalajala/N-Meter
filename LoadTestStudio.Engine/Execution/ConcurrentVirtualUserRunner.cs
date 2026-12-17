@@ -46,6 +46,10 @@ public sealed class ConcurrentVirtualUserRunner
             }
         }
 
+        using var linkedSource =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+
         var tasks = new Task[snapshot.Length];
 
         for (var index = 0;
@@ -54,20 +58,80 @@ public sealed class ConcurrentVirtualUserRunner
         {
             tasks[index] = ExecuteUserAsync(
                 snapshot[index],
-                cancellationToken);
+                linkedSource);
         }
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        var completion = Task.WhenAll(tasks);
+
+        try
+        {
+            await completion.ConfigureAwait(false);
+        }
+        catch
+        {
+            var failures = completion.Exception?
+                .InnerExceptions;
+
+            if (failures is { Count: > 1 })
+            {
+                throw new AggregateException(
+                    "Multiple virtual users failed.",
+                    failures);
+            }
+
+            throw;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private async Task ExecuteUserAsync(
         VirtualUserExecutionRequest request,
-        CancellationToken cancellationToken)
+        CancellationTokenSource cancellationSource)
     {
         await Task.Yield();
 
-        await _executionService.ExecuteAsync(
-            request,
-            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _executionService.ExecuteAsync(
+                request,
+                cancellationSource.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+            when (cancellationSource.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception executionException)
+        {
+            Exception failure = executionException;
+
+            if (executionException is OperationCanceledException)
+            {
+                failure = new InvalidOperationException(
+                    "A virtual user cancelled unexpectedly.",
+                    executionException);
+            }
+
+            try
+            {
+                cancellationSource.Cancel();
+            }
+            catch (Exception cancellationException)
+            {
+                throw new AggregateException(
+                    "Execution and cancellation failed.",
+                    failure,
+                    cancellationException);
+            }
+
+            if (ReferenceEquals(failure, executionException))
+            {
+                throw;
+            }
+
+            throw failure;
+        }
     }
 }
