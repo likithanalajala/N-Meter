@@ -10,13 +10,17 @@ namespace LoadTestStudio.Engine.Execution;
 public sealed class VirtualUserExecutionService
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly SamplerOwnershipTracker _ownershipTracker;
 
     public VirtualUserExecutionService(
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        SamplerOwnershipTracker ownershipTracker)
     {
         ArgumentNullException.ThrowIfNull(scopeFactory);
+        ArgumentNullException.ThrowIfNull(ownershipTracker);
 
         _scopeFactory = scopeFactory;
+        _ownershipTracker = ownershipTracker;
     }
 
     public async Task ExecuteAsync(
@@ -30,7 +34,6 @@ public sealed class VirtualUserExecutionService
         var scope = _scopeFactory.CreateAsyncScope();
 
         var samplers = new List<ISampler>();
-
         var failures = new List<Exception>();
 
         try
@@ -46,19 +49,16 @@ public sealed class VirtualUserExecutionService
                 request.ThreadGroupId,
                 request.GlobalVariables);
 
-            foreach (var element in request.SamplerElements)
+            var samplerElements = request.SamplerElements;
+
+            foreach (var element in samplerElements)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var sampler =
                     resolver.Resolve<ISampler>(element);
 
-                if (samplers.Any(existing =>
-                    ReferenceEquals(existing, sampler)))
-                {
-                    throw new InvalidOperationException(
-                        "Sampler factories must create independent instances.");
-                }
+                _ownershipTracker.Claim(sampler);
 
                 samplers.Add(sampler);
             }

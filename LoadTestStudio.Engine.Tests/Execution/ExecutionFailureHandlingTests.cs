@@ -429,15 +429,30 @@ public class ExecutionFailureHandlingTests
         }
     }
 
-    private sealed class TestSamplerElement : TestElement
+
+    private sealed class TestSamplerElement :
+        TestElement,
+        ISamplerConfigurationSnapshot
     {
         public bool BlockExecution { get; init; }
 
         public bool FailExecution { get; init; }
 
         public bool FailDisposal { get; init; }
-    }
 
+        public TestElement CreateSnapshot()
+        {
+            return new TestSamplerElement
+            {
+                Id = Id,
+                Name = Name,
+                Enabled = Enabled,
+                BlockExecution = BlockExecution,
+                FailExecution = FailExecution,
+                FailDisposal = FailDisposal
+            };
+        }
+    }
     private sealed class ExecutionProbe
     {
         public int ExecutionCount;

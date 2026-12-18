@@ -569,8 +569,20 @@ public class ConcurrentVirtualUserRunnerTests
         Assert.HasCount(0, listener.Results);
     }
 
-    private sealed class TestSamplerElement : TestElement
+
+    private sealed class TestSamplerElement :
+        TestElement,
+        ISamplerConfigurationSnapshot
     {
+        public TestElement CreateSnapshot()
+        {
+            return new TestSamplerElement
+            {
+                Id = Id,
+                Name = Name,
+                Enabled = Enabled
+            };
+        }
     }
 
     private sealed record Observation(

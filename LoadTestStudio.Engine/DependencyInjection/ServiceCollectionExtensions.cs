@@ -39,6 +39,8 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ResultPublicationGate>();
 
+        services.AddSingleton<SamplerOwnershipTracker>();
+
         services.AddScoped<SampleResultPublisher>();
 
         services.AddScoped<VirtualUserExecutor>();

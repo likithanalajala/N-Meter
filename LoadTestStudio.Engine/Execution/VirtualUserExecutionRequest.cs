@@ -6,13 +6,19 @@ namespace LoadTestStudio.Engine.Execution;
 
 public sealed class VirtualUserExecutionRequest
 {
+    private readonly TestElement[] _samplerElements;
+
     public Guid ThreadGroupId { get; }
 
     public int VirtualUserId { get; }
 
     public int LoopCount { get; }
 
-    public IReadOnlyList<TestElement> SamplerElements { get; }
+    public IReadOnlyList<TestElement> SamplerElements =>
+        Array.AsReadOnly(
+            _samplerElements
+                .Select(SamplerConfigurationSnapshot.Create)
+                .ToArray());
 
     public IReadOnlyDictionary<string, string> GlobalVariables { get; }
 
@@ -58,6 +64,44 @@ public sealed class VirtualUserExecutionRequest
                 nameof(samplerElements));
         }
 
+        var elementIds = new HashSet<Guid>();
+
+        foreach (var element in enabledElements)
+        {
+            if (element.Id == Guid.Empty)
+            {
+                throw new ArgumentException(
+                    "Sampler ID cannot be empty.",
+                    nameof(samplerElements));
+            }
+
+            if (string.IsNullOrWhiteSpace(element.Name))
+            {
+                throw new ArgumentException(
+                    "Sampler name cannot be empty.",
+                    nameof(samplerElements));
+            }
+
+            if (!elementIds.Add(element.Id))
+            {
+                throw new ArgumentException(
+                    "Duplicate sampler ID detected.",
+                    nameof(samplerElements));
+            }
+
+            if (element.Children is null ||
+                element.Children.Count != 0)
+            {
+                throw new ArgumentException(
+                    "Nested sampler elements are not supported yet.",
+                    nameof(samplerElements));
+            }
+        }
+
+        _samplerElements = enabledElements
+            .Select(SamplerConfigurationSnapshot.Create)
+            .ToArray();
+
         var variables = new Dictionary<string, string>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -85,8 +129,6 @@ public sealed class VirtualUserExecutionRequest
         ThreadGroupId = threadGroupId;
         VirtualUserId = virtualUserId;
         LoopCount = loopCount;
-
-        SamplerElements = Array.AsReadOnly(enabledElements);
 
         GlobalVariables =
             new ReadOnlyDictionary<string, string>(variables);

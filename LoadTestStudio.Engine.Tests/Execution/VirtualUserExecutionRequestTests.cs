@@ -1,4 +1,5 @@
 ﻿
+using LoadTestStudio.Core.Interfaces;
 using LoadTestStudio.Core.Models;
 using LoadTestStudio.Engine.Execution;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -30,7 +31,9 @@ public class VirtualUserExecutionRequestTests
         Assert.AreEqual(groupId, request.ThreadGroupId);
         Assert.AreEqual(5, request.VirtualUserId);
         Assert.AreEqual(3, request.LoopCount);
-        Assert.AreSame(element, request.SamplerElements[0]);
+        Assert.AreNotSame(element, request.SamplerElements[0]);
+        Assert.AreEqual(element.Id, request.SamplerElements[0].Id);
+        Assert.AreEqual(element.Name, request.SamplerElements[0].Name);
     }
 
     [TestMethod]
@@ -98,7 +101,8 @@ public class VirtualUserExecutionRequestTests
             [disabled, enabled]);
 
         Assert.HasCount(1, request.SamplerElements);
-        Assert.AreSame(enabled, request.SamplerElements[0]);
+        Assert.AreNotSame(enabled, request.SamplerElements[0]);
+        Assert.AreEqual(enabled.Id, request.SamplerElements[0].Id);
     }
 
     [TestMethod]
@@ -128,7 +132,8 @@ public class VirtualUserExecutionRequestTests
         elements.Clear();
 
         Assert.HasCount(1, request.SamplerElements);
-        Assert.AreSame(original, request.SamplerElements[0]);
+        Assert.AreNotSame(original, request.SamplerElements[0]);
+        Assert.AreEqual(original.Id, request.SamplerElements[0].Id);
     }
 
     [TestMethod]
@@ -205,7 +210,19 @@ public class VirtualUserExecutionRequestTests
                 variables));
     }
 
-    private sealed class TestSamplerElement : TestElement
+
+    private sealed class TestSamplerElement :
+        TestElement,
+        ISamplerConfigurationSnapshot
     {
+        public TestElement CreateSnapshot()
+        {
+            return new TestSamplerElement
+            {
+                Id = Id,
+                Name = Name,
+                Enabled = Enabled
+            };
+        }
     }
 }
