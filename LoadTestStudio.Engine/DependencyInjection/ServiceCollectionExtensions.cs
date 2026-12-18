@@ -49,6 +49,8 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ConcurrentVirtualUserRunner>();
 
+        services.AddSingleton<ThreadGroupScheduler>();
+
         return services;
     }
 }
